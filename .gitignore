@@ -1,0 +1,14 @@
+.DS_Store
+**/.DS_Store
+**/.env
+**/.env.local
+**/.env.*.local
+!**/.env.example
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.vercel
+backend/uploads
+backend/mongodb-data
+*.log

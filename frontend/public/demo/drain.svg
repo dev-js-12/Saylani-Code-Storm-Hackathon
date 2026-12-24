@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Blocked drain illustration">
+  <rect width="640" height="360" fill="#ffedd5"/>
+  <rect x="180" y="140" width="280" height="120" rx="16" fill="#9a3412"/>
+  <g fill="#fdba74">
+    <rect x="200" y="160" width="240" height="12"/>
+    <rect x="200" y="188" width="240" height="12"/>
+    <rect x="200" y="216" width="240" height="12"/>
+  </g>
+  <text x="24" y="40" fill="#0b1f3a" font-size="22" font-family="sans-serif">Demo drainage scene</text>
+</svg>

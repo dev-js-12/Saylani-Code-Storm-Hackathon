@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="80" viewBox="0 0 240 80" role="img" aria-label="Green Neighbourhood">
+  <rect width="240" height="80" rx="16" fill="#ffffff"/>
+  <circle cx="40" cy="40" r="26" fill="#166534"/>
+  <circle cx="40" cy="40" r="18" fill="#4ade80" opacity="0.35"/>
+  <text x="40" y="46" text-anchor="middle" font-family="Arial, sans-serif" font-size="14" font-weight="700" fill="#ffffff">GNF</text>
+  <text x="78" y="36" font-family="Arial, sans-serif" font-size="13" font-weight="700" fill="#0b1f3a">Green</text>
+  <text x="78" y="54" font-family="Arial, sans-serif" font-size="11" fill="#5b6b7c">Neighbourhood</text>
+</svg>

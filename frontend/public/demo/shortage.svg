@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Water shortage illustration">
+  <rect width="640" height="360" fill="#f3e8ff"/>
+  <rect x="250" y="80" width="140" height="180" rx="20" fill="#7c3aed"/>
+  <rect x="280" y="120" width="80" height="16" fill="#ddd6fe"/>
+  <rect x="280" y="150" width="80" height="16" fill="#ddd6fe"/>
+  <text x="24" y="40" fill="#0b1f3a" font-size="22" font-family="sans-serif">Demo water shortage scene</text>
+</svg>

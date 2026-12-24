@@ -1,0 +1,12 @@
+process.env.NODE_ENV = 'test';
+process.env.PORT = '5001';
+process.env.JWT_SECRET = 'test-jwt-secret-key-32chars!!';
+process.env.JWT_EXPIRES_IN = '1h';
+process.env.CLIENT_URL = 'http://localhost:3000';
+process.env.AI_PROVIDER = 'gemini';
+process.env.AI_MODEL = 'gemini-2.0-flash';
+process.env.WEATHER_PROVIDER = 'open-meteo';
+process.env.MAX_IMAGE_SIZE_MB = '5';
+process.env.DUPLICATE_RADIUS_METERS = '400';
+process.env.DUPLICATE_WINDOW_HOURS = '72';
+process.env.MONGO_URI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/waterwatch_test';

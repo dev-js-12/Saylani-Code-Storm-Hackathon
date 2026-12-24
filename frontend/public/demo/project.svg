@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Community project illustration">
+  <rect width="640" height="360" fill="#f0fdfa"/>
+  <circle cx="320" cy="170" r="70" fill="#0f766e"/>
+  <path d="M320 120c-28 36-40 54-40 74a40 40 0 0080 0c0-20-12-38-40-74z" fill="#99f6e4"/>
+  <text x="24" y="40" fill="#0b1f3a" font-size="22" font-family="sans-serif">Demo community project</text>
+</svg>

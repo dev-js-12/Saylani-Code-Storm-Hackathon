@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" role="img" aria-label="Water leakage illustration">
+  <rect width="640" height="360" fill="#e0f2fe"/>
+  <rect x="280" y="40" width="36" height="180" rx="8" fill="#64748b"/>
+  <circle cx="298" cy="230" r="18" fill="#38bdf8"/>
+  <path d="M298 248c0 40-30 70-30 90h60c0-20-30-50-30-90z" fill="#0ea5e9"/>
+  <text x="24" y="40" fill="#0b1f3a" font-size="22" font-family="sans-serif">Demo leakage scene</text>
+</svg>
