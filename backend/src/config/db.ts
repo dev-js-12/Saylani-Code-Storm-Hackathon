@@ -14,12 +14,16 @@ export async function connectDatabase(uri = env.MONGO_URI): Promise<typeof mongo
     return mongoose;
   }
 
+  const serverless = Boolean(process.env.VERCEL);
   const connection = await mongoose.connect(uri, {
-    autoIndex: true,
+    autoIndex: !serverless,
+    maxPoolSize: serverless ? 5 : 10,
     serverSelectionTimeoutMS: 8000,
   });
 
-  await ensureIndexes();
+  if (!serverless) {
+    await ensureIndexes();
+  }
   logger.info(`MongoDB connected: ${connection.connection.host}/${connection.connection.name}`);
   return connection;
 }

@@ -6,7 +6,10 @@ let databaseReady: Promise<unknown> | null = null;
 
 async function ensureDatabase() {
   if (!databaseReady) {
-    databaseReady = connectDatabase();
+    databaseReady = connectDatabase().catch((error) => {
+      databaseReady = null;
+      throw error;
+    });
   }
   await databaseReady;
 }

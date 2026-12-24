@@ -513,6 +513,8 @@ export async function listPublicNgos(query: { search?: string; category?: Report
   ]);
   return ngos.map((ngo) => {
     const related = activities.filter((item) => item.ngoId.toString() === ngo.id);
+    const donation = donations.find((item) => item.ngoId.toString() === ngo.id);
+    const verified = ngo.verificationStatus === NGOVerificationStatus.VERIFIED;
     return {
       id: ngo.id,
       slug: ngo.slug,
@@ -527,7 +529,17 @@ export async function listPublicNgos(query: { search?: string; category?: Report
       isDemo: ngo.isDemo,
       directoryListing: ngo.directoryListing,
       initials: ngo.initials ?? ngo.name.slice(0, 2).toUpperCase(),
-      hasDonationDetails: ngo.verificationStatus === NGOVerificationStatus.VERIFIED && donations.some((item) => item.ngoId.toString() === ngo.id),
+      hasDonationDetails: verified && Boolean(donation),
+      donation:
+        verified && donation
+          ? {
+              bankName: donation.bankName,
+              accountTitle: donation.accountTitle,
+              accountNumber: donation.accountNumber,
+              iban: donation.iban ?? null,
+              instructions: donation.instructions ?? null,
+            }
+          : null,
       publicLatitude: ngo.showPublicLocation ? ngo.publicLatitude ?? null : null,
       publicLongitude: ngo.showPublicLocation ? ngo.publicLongitude ?? null : null,
     };

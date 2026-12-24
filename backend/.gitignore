@@ -8,3 +8,6 @@ uploads
 uploads/
 .DS_Store
 mongodb-data/
+.vercel
+.env*
+!.env.example

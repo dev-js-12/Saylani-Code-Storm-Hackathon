@@ -29,21 +29,18 @@ export default function FundingPage() {
   useEffect(() => {
     ngoService
       .publicList()
-      .then(async (data) => {
-        const funded = data.filter((item) => item.hasDonationDetails);
-        const profiles = await Promise.all(
-          funded.map(async (item) => {
-            const profile = await ngoService.publicProfile(String(item.slug));
-            return {
+      .then((data) => {
+        setItems(
+          data
+            .filter((item) => item.hasDonationDetails && item.donation)
+            .map((item) => ({
               slug: String(item.slug),
               name: String(item.name),
               logoUrl: (item.logoUrl as string | null) ?? null,
               description: (item.description as string | null) ?? null,
-              donation: (profile.donation as FundingItem['donation']) ?? null,
-            };
-          })
+              donation: item.donation as FundingItem['donation'],
+            }))
         );
-        setItems(profiles.filter((item) => item.donation));
       })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
