@@ -14,6 +14,7 @@ import { paginationMeta } from '../../utils/apiResponse';
 import { ReportCategory, ReportPriority, ReportStatus, UserRole } from '../../types/enums';
 import { assertReportAccess, serializeReport } from './report.access';
 import { toIdString } from '../../utils/ids';
+import { notifyVerifiedNgosOfPriorityReport } from '../ngos/ngo.service';
 
 export async function createCitizenReport(params: {
   reporterId: string;
@@ -100,6 +101,7 @@ export async function createCitizenReport(params: {
   // remain under administrator control after human review.
   report.aiAnalysisId = analysis._id;
   await report.save();
+  await notifyVerifiedNgosOfPriorityReport(report);
 
   return getReportDetail(report.id, { id: params.reporterId, role: UserRole.CITIZEN });
 }

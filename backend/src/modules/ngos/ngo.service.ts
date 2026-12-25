@@ -20,6 +20,8 @@ import {
   NGOVerificationStatus,
   ProjectStatus,
   ReportCategory,
+  ReportPriority,
+  ReportStatus,
   SponsorshipStatus,
   UserRole,
 } from '../../types/enums';
@@ -199,6 +201,50 @@ async function requireNgoForUser(userId: string) {
   return ngo;
 }
 
+async function ngoWorkSummary(ngoId: Types.ObjectId) {
+  const [projects, participations] = await Promise.all([
+    NGOProject.find({ ngoId }).sort({ updatedAt: -1 }).limit(12).select('title status locationName budgetPkr progress'),
+    NGOParticipation.find({
+      ngoId,
+      status: { $in: [NGOParticipationStatus.ACCEPTED, NGOParticipationStatus.IN_PROGRESS, NGOParticipationStatus.COMPLETED] },
+    })
+      .sort({ updatedAt: -1 })
+      .limit(12)
+      .populate('reportId', 'referenceCode title category status priority landmark'),
+  ]);
+  return {
+    projects: projects.map((project) => ({
+      id: project.id,
+      title: project.title,
+      status: project.status,
+      locationName: project.locationName,
+      budgetPkr: project.budgetPkr,
+      progress: project.progress,
+    })),
+    reports: participations.map((item) => {
+      const report = item.reportId as unknown as {
+        id?: string;
+        referenceCode?: string;
+        title?: string;
+        category?: string;
+        status?: string;
+        priority?: string;
+        landmark?: string;
+      } | null;
+      return {
+        id: item.id,
+        status: item.status,
+        reportId: report && 'referenceCode' in (report || {}) ? String((report as { id?: string }).id || item.reportId) : String(item.reportId),
+        referenceCode: report?.referenceCode ?? null,
+        title: report?.title ?? report?.landmark ?? report?.category ?? 'Report',
+        category: report?.category ?? null,
+        reportStatus: report?.status ?? null,
+        priority: report?.priority ?? null,
+      };
+    }),
+  };
+}
+
 export async function listAdminNgos(query: { status?: NGOVerificationStatus; page: number; limit: number }) {
   const filter = query.status ? { verificationStatus: query.status } : {};
   const skip = (query.page - 1) * query.limit;
@@ -206,18 +252,76 @@ export async function listAdminNgos(query: { status?: NGOVerificationStatus; pag
     NGO.find(filter).sort({ createdAt: -1 }).skip(skip).limit(query.limit).populate('userId', 'name email isActive'),
     NGO.countDocuments(filter),
   ]);
-  return { items, meta: paginationMeta(query.page, query.limit, total) };
+  const data = await Promise.all(
+    items.map(async (ngo) => ({
+      ...ngo.toObject(),
+      id: ngo.id,
+      work: await ngoWorkSummary(ngo._id as Types.ObjectId),
+    }))
+  );
+  return { items: data, meta: paginationMeta(query.page, query.limit, total) };
 }
 
 export async function getAdminNgo(id: string) {
   const ngo = await NGO.findById(id).populate('userId', 'name email phone isActive');
   if (!ngo) throw new ApiError(404, 'NGO not found');
-  const [donation, activities, participations] = await Promise.all([
+  const [donation, activities, participations, work] = await Promise.all([
     NGODonationDetails.findOne({ ngoId: ngo._id }),
     NGOActivity.find({ ngoId: ngo._id }).sort({ createdAt: -1 }).limit(20),
-    NGOParticipation.find({ ngoId: ngo._id }).sort({ createdAt: -1 }).limit(20),
+    NGOParticipation.find({ ngoId: ngo._id }).sort({ createdAt: -1 }).limit(20).populate('reportId', 'referenceCode title category status priority landmark'),
+    ngoWorkSummary(ngo._id as Types.ObjectId),
   ]);
-  return { ngo, donation, activities, participations };
+  return { ngo, donation, activities, participations, work };
+}
+
+const OPEN_REPORT_STATUSES: ReportStatus[] = [
+  ReportStatus.SUBMITTED,
+  ReportStatus.UNDER_REVIEW,
+  ReportStatus.ASSIGNED,
+  ReportStatus.IN_PROGRESS,
+];
+
+export async function notifyVerifiedNgosOfPriorityReport(report: {
+  id?: string;
+  referenceCode: string;
+  priority: string;
+  status: string;
+}) {
+  if (!report.id) return;
+  if (report.priority !== ReportPriority.HIGH) return;
+  if (!OPEN_REPORT_STATUSES.includes(report.status as ReportStatus)) return;
+  const ngos = await NGO.find({ verificationStatus: NGOVerificationStatus.VERIFIED }).select('userId name');
+  await Promise.all(
+    ngos.map((ngo) =>
+      createNotification({
+        userId: ngo.userId.toString(),
+        type: 'NGO_PRIORITY_REPORT',
+        title: 'Priority issue available',
+        body: `${report.referenceCode} is available on your dashboard. Review it and choose whether to take it up.`,
+        data: { reportId: report.id },
+      })
+    )
+  );
+}
+
+async function ensurePriorityParticipation(ngoId: Types.ObjectId, reportId: string) {
+  const existing = await NGOParticipation.findOne({ ngoId, reportId });
+  if (existing) {
+    if (existing.status === NGOParticipationStatus.DECLINED) {
+      throw new ApiError(403, 'This report was declined by your organization');
+    }
+    return existing;
+  }
+  const report = await Report.findById(reportId);
+  if (!report) throw new ApiError(404, 'Report not found');
+  if (report.priority !== ReportPriority.HIGH || !OPEN_REPORT_STATUSES.includes(report.status as ReportStatus)) {
+    throw new ApiError(403, 'This report is not available for organization review');
+  }
+  return NGOParticipation.create({
+    reportId: report._id,
+    ngoId,
+    status: NGOParticipationStatus.SHARED,
+  });
 }
 
 export async function reviewNgo(id: string, adminId: string, input: { status: NGOVerificationStatus; notes?: string }) {
@@ -311,9 +415,24 @@ export async function reviewDonation(ngoId: string, adminId: string, input: { st
 
 export async function getNgoDashboard(userId: string) {
   const ngo = await requireNgoForUser(userId);
-  const [shared, available, accepted, declined, active, completed, pendingReview, totalProjects, activeProjects, pendingSponsorships, confirmedSupport] = await Promise.all([
+  const handled = await NGOParticipation.find({
+    ngoId: ngo._id,
+    status: {
+      $in: [
+        NGOParticipationStatus.ACCEPTED,
+        NGOParticipationStatus.IN_PROGRESS,
+        NGOParticipationStatus.COMPLETED,
+        NGOParticipationStatus.DECLINED,
+      ],
+    },
+  }).select('reportId');
+  const [shared, available, accepted, declined, active, completed, pendingReview, totalProjects, activeProjects, pendingSponsorships, confirmedSupport, recentReports] = await Promise.all([
     NGOParticipation.countDocuments({ ngoId: ngo._id }),
-    NGOParticipation.countDocuments({ ngoId: ngo._id, status: { $in: [NGOParticipationStatus.SHARED, NGOParticipationStatus.VIEWED] } }),
+    Report.countDocuments({
+      priority: ReportPriority.HIGH,
+      status: { $in: OPEN_REPORT_STATUSES },
+      _id: { $nin: handled.map((item) => item.reportId) },
+    }),
     NGOParticipation.countDocuments({ ngoId: ngo._id, status: { $in: [NGOParticipationStatus.ACCEPTED, NGOParticipationStatus.IN_PROGRESS] } }),
     NGOParticipation.countDocuments({ ngoId: ngo._id, status: NGOParticipationStatus.DECLINED }),
     NGOActivity.countDocuments({ ngoId: ngo._id, status: { $in: [NGOActivityStatus.IN_PROGRESS, NGOActivityStatus.SUBMITTED, NGOActivityStatus.CORRECTION_REQUESTED] } }),
@@ -323,40 +442,72 @@ export async function getNgoDashboard(userId: string) {
     NGOProject.countDocuments({ ngoId: ngo._id, status: { $in: [ProjectStatus.PUBLISHED, ProjectStatus.IN_PROGRESS] } }),
     Sponsorship.countDocuments({ ngoId: ngo._id, status: SponsorshipStatus.PROPOSED }),
     Sponsorship.countDocuments({ ngoId: ngo._id, status: SponsorshipStatus.RECEIVED_VERIFIED }),
+    Report.find({
+      priority: ReportPriority.HIGH,
+      status: { $in: OPEN_REPORT_STATUSES },
+      _id: { $nin: handled.map((item) => item.reportId) },
+    })
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .select('referenceCode title category landmark priority status'),
   ]);
-  const recent = await NGOParticipation.find({ ngoId: ngo._id }).sort({ updatedAt: -1 }).limit(6).populate('reportId');
   return {
     ngo,
     metrics: { shared, available, accepted, declined, active, completed, pendingReview, totalProjects, activeProjects, pendingSponsorships, confirmedSupport },
-    recent,
+    recent: recentReports,
   };
 }
 
 export async function listNgoReports(userId: string, mode: 'available' | 'assigned') {
   const ngo = await requireNgoForUser(userId);
-  const statuses =
-    mode === 'available'
-      ? [NGOParticipationStatus.SHARED, NGOParticipationStatus.VIEWED]
-      : [
-          NGOParticipationStatus.ACCEPTED,
-          NGOParticipationStatus.IN_PROGRESS,
-          NGOParticipationStatus.COMPLETED,
-        ];
-  const items = await NGOParticipation.find({ ngoId: ngo._id, status: { $in: statuses } })
-    .sort({ updatedAt: -1 })
-    .populate('reportId');
-  return items.map((item) => ({
-    participation: item,
-    report: item.reportId && typeof item.reportId === 'object' && 'referenceCode' in item.reportId
-      ? serializeNgoReport(item.reportId as never)
-      : null,
+  if (mode === 'assigned') {
+    const items = await NGOParticipation.find({
+      ngoId: ngo._id,
+      status: { $in: [NGOParticipationStatus.ACCEPTED, NGOParticipationStatus.IN_PROGRESS, NGOParticipationStatus.COMPLETED] },
+    })
+      .sort({ updatedAt: -1 })
+      .populate('reportId');
+    return items.map((item) => ({
+      participation: item,
+      report: item.reportId && typeof item.reportId === 'object' && 'referenceCode' in item.reportId
+        ? serializeNgoReport(item.reportId as never)
+        : null,
+    }));
+  }
+
+  const handled = await NGOParticipation.find({
+    ngoId: ngo._id,
+    status: {
+      $in: [
+        NGOParticipationStatus.ACCEPTED,
+        NGOParticipationStatus.IN_PROGRESS,
+        NGOParticipationStatus.COMPLETED,
+        NGOParticipationStatus.DECLINED,
+      ],
+    },
+  }).select('reportId');
+  const reports = await Report.find({
+    priority: ReportPriority.HIGH,
+    status: { $in: OPEN_REPORT_STATUSES },
+    _id: { $nin: handled.map((item) => item.reportId) },
+  }).sort({ createdAt: -1 });
+  const participations = await NGOParticipation.find({
+    ngoId: ngo._id,
+    reportId: { $in: reports.map((item) => item._id) },
+  });
+
+  return reports.map((report) => ({
+    participation: participations.find((item) => item.reportId.toString() === report.id) ?? {
+      status: NGOParticipationStatus.SHARED,
+      reportId: report._id,
+    },
+    report: serializeNgoReport(report),
   }));
 }
 
 export async function getNgoReport(userId: string, reportId: string) {
   const ngo = await requireNgoForUser(userId);
-  const participation = await NGOParticipation.findOne({ ngoId: ngo._id, reportId });
-  if (!participation) throw new ApiError(403, 'This report has not been shared with your organization');
+  const participation = await ensurePriorityParticipation(ngo._id as Types.ObjectId, reportId);
   if (participation.status === NGOParticipationStatus.SHARED) {
     participation.status = NGOParticipationStatus.VIEWED;
     participation.viewedAt = new Date();
@@ -376,8 +527,7 @@ export async function respondToReport(userId: string, reportId: string, input: {
   if (ngo.verificationStatus !== NGOVerificationStatus.VERIFIED) {
     throw new ApiError(403, 'Only verified NGOs can accept or decline reports');
   }
-  const participation = await NGOParticipation.findOne({ ngoId: ngo._id, reportId });
-  if (!participation) throw new ApiError(403, 'This report has not been shared with your organization');
+  const participation = await ensurePriorityParticipation(ngo._id as Types.ObjectId, reportId);
   if (!([NGOParticipationStatus.SHARED, NGOParticipationStatus.VIEWED] as NGOParticipationStatus[]).includes(participation.status)) {
     throw new ApiError(400, 'This report has already been answered');
   }

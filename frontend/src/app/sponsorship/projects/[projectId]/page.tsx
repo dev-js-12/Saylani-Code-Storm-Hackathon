@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ErrorState, LoadingState } from '@/components/shared/states';
+import { FundingMeter, projectFunding } from '@/components/projects/funding-meter';
 import { impactService, businessService } from '@/services/impact.service';
 import { getErrorMessage } from '@/services/api';
 import { useAuthStore } from '@/store/auth';
@@ -35,7 +36,6 @@ export default function ProjectDetailPage() {
 
   if (error) return <ErrorState message={error} onRetry={load} />;
   if (!project) return <LoadingState />;
-  const funding = (project.funding || {}) as Record<string, number>;
   const ngo = (project.ngo || {}) as Record<string, unknown>;
   const sponsors = (project.sponsors || []) as Array<Record<string, unknown>>;
 
@@ -55,8 +55,7 @@ export default function ProjectDetailPage() {
           <p>{String(project.description)}</p>
           <p><strong className="text-navy">Problem:</strong> {String(project.problem)}</p>
           <p><strong className="text-navy">Proposed solution:</strong> {String(project.solution)}</p>
-          <p>Budget {Number(project.budgetPkr).toLocaleString()} PKR</p>
-          <p>Proposed {Number(funding.proposed || 0).toLocaleString()} · Committed {Number(funding.committed || 0).toLocaleString()} · Verified received {Number(funding.receivedVerified || 0).toLocaleString()} · Remaining {Number(project.remainingBudget || 0).toLocaleString()}</p>
+          <FundingMeter {...projectFunding(project)} />
           <p>Timeline: {String(project.timeline)} · Progress {String(project.progress)}%</p>
           {(project.updates as Array<Record<string, unknown>> | undefined)?.map((update) => (
             <p key={String(update.note)}>{String(update.note)}</p>
@@ -70,17 +69,18 @@ export default function ProjectDetailPage() {
         ) : null}
         {user?.role === 'BUSINESS' ? (
           <Card><CardContent className="space-y-3">
-            <p className="font-medium text-navy">Submit a sponsorship offer</p>
+            <p className="font-medium text-navy">Sponsor this project</p>
             <Input value={amount} onChange={(event) => setAmount(event.target.value)} type="number" />
             <Textarea value={message} onChange={(event) => setMessage(event.target.value)} />
             <Button onClick={async () => {
               try {
                 await businessService.offer({ projectId: String(project.id), amountProposed: Number(amount), message });
-                toast.success('Sponsorship offer submitted');
+                toast.success('Funds added and the organization was notified');
+                await load();
               } catch (err) {
                 toast.error(getErrorMessage(err));
               }
-            }}>Send offer</Button>
+            }}>Add funds</Button>
           </CardContent></Card>
         ) : (
           <p className="text-sm text-muted">Business accounts can submit a sponsorship offer from this page after signing in.</p>

@@ -49,7 +49,7 @@ async function fundingForProject(projectId: Types.ObjectId | string) {
   const receivedVerified = rows
     .filter((item) => item.status === SponsorshipStatus.RECEIVED_VERIFIED)
     .reduce((sum, item) => sum + item.amountReceived, 0);
-  return { proposed, committed, receivedVerified };
+  return { proposed, committed, receivedVerified, raised: receivedVerified };
 }
 
 function serializeProject(project: InstanceType<typeof NGOProject>, extras: Record<string, unknown> = {}) {
@@ -116,6 +116,7 @@ export async function listPublicProjects(query: {
       const funding = await fundingForProject(project._id);
       return serializeProject(project, {
         remainingBudget: Math.max(0, project.budgetPkr - funding.receivedVerified),
+        fundedPercent: project.budgetPkr > 0 ? Math.min(100, Math.round((funding.receivedVerified / project.budgetPkr) * 100)) : 0,
         funding,
         ngo: ngo
           ? {
@@ -152,6 +153,7 @@ export async function getPublicProject(id: string) {
   const businesses = await Business.find({ _id: { $in: sponsors.map((item) => item.businessId) }, publicRecognition: true });
   return serializeProject(project, {
     remainingBudget: Math.max(0, project.budgetPkr - funding.receivedVerified),
+    fundedPercent: project.budgetPkr > 0 ? Math.min(100, Math.round((funding.receivedVerified / project.budgetPkr) * 100)) : 0,
     funding,
     ngo: ngo
       ? {
@@ -181,6 +183,7 @@ export async function listNgoProjects(userId: string) {
       const funding = await fundingForProject(project._id);
       return serializeProject(project, {
         remainingBudget: Math.max(0, project.budgetPkr - funding.receivedVerified),
+        fundedPercent: project.budgetPkr > 0 ? Math.min(100, Math.round((funding.receivedVerified / project.budgetPkr) * 100)) : 0,
         funding,
       });
     })
@@ -284,32 +287,50 @@ export async function createSponsorship(userId: string, input: { projectId: stri
   const business = await requireBusiness(userId);
   const project = await NGOProject.findById(input.projectId);
   if (!project || !(PUBLIC_PROJECT_STATUSES as readonly string[]).includes(project.status)) throw new ApiError(404, 'Project not found');
+  const funding = await fundingForProject(project._id);
+  const remaining = Math.max(0, project.budgetPkr - funding.receivedVerified);
+  if (remaining <= 0) throw new ApiError(400, 'This project is already fully funded');
+  const amount = Math.min(input.amountProposed, remaining);
   const sponsorship = await Sponsorship.create({
     projectId: project._id,
     ngoId: project.ngoId,
     businessId: business._id,
-    amountProposed: input.amountProposed,
+    amountProposed: amount,
+    amountCommitted: amount,
+    amountReceived: amount,
     message: input.message,
-    status: SponsorshipStatus.PROPOSED,
+    status: SponsorshipStatus.RECEIVED_VERIFIED,
+    recognitionApproved: true,
   });
+  const updatedFunding = await fundingForProject(project._id);
+  const remainingAfter = Math.max(0, project.budgetPkr - updatedFunding.receivedVerified);
+  const fundedPercent = project.budgetPkr > 0 ? Math.min(100, Math.round((updatedFunding.receivedVerified / project.budgetPkr) * 100)) : 0;
   const ngo = await NGO.findById(project.ngoId);
   if (ngo) {
     await createNotification({
       userId: ngo.userId.toString(),
       type: 'SPONSORSHIP',
-      title: 'New sponsorship offer',
-      body: `${business.name} proposed support for ${project.title}.`,
-      data: { sponsorshipId: sponsorship.id },
+      title: remainingAfter === 0 ? 'Project fully funded' : 'New sponsorship received',
+      body:
+        remainingAfter === 0
+          ? `${business.name} sponsored ${amount.toLocaleString()} PKR and ${project.title} is now fully funded.`
+          : `${business.name} sponsored ${amount.toLocaleString()} PKR for ${project.title}. Remaining budget is ${remainingAfter.toLocaleString()} PKR.`,
+      data: { sponsorshipId: sponsorship.id, projectId: project.id },
     });
   }
   await writeAudit({
     actorId: userId,
-    action: 'SPONSORSHIP_PROPOSED',
+    action: 'SPONSORSHIP_FUNDED',
     entityType: 'Sponsorship',
     entityId: sponsorship.id,
-    after: { amountProposed: sponsorship.amountProposed, status: sponsorship.status },
+    after: { amountReceived: sponsorship.amountReceived, status: sponsorship.status, fundedPercent },
   });
-  return sponsorship;
+  return {
+    sponsorship,
+    funding: updatedFunding,
+    remainingBudget: remainingAfter,
+    fundedPercent,
+  };
 }
 
 async function populateSponsorship(id: string) {

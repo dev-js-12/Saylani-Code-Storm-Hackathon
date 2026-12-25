@@ -7,7 +7,7 @@ export interface INGOParticipation extends Document {
   status: NGOParticipationStatus;
   adminInstructions?: string;
   responseNote?: string;
-  sharedBy: Types.ObjectId;
+  sharedBy?: Types.ObjectId;
   viewedAt?: Date;
   respondedAt?: Date;
   createdAt: Date;
@@ -26,7 +26,7 @@ const participationSchema = new Schema<INGOParticipation>(
     },
     adminInstructions: { type: String, maxlength: 2000 },
     responseNote: { type: String, maxlength: 2000 },
-    sharedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    sharedBy: { type: Schema.Types.ObjectId, ref: 'User' },
     viewedAt: { type: Date },
     respondedAt: { type: Date },
   },

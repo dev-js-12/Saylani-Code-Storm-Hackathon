@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ErrorState, LoadingState } from '@/components/shared/states';
 import { PageHeader } from '@/components/shared/page-header';
 import { CATEGORIES, CATEGORY_LABELS, KARACHI_AREAS } from '@/lib/constants';
+import { FundingMeter, projectFunding } from '@/components/projects/funding-meter';
 import { ngoProjectService } from '@/services/impact.service';
 import { getErrorMessage } from '@/services/api';
 
@@ -62,7 +63,8 @@ export default function NgoProjectsPage() {
         <Card key={String(item.id)}>
           <CardContent className="space-y-2">
             <p className="font-semibold text-navy">{String(item.title)}</p>
-            <p className="text-sm text-muted">{String(item.locationName)} · {String(item.status)} · Budget {Number(item.budgetPkr).toLocaleString()} PKR</p>
+            <p className="text-sm text-muted">{String(item.locationName)} · {String(item.status)}</p>
+            <FundingMeter {...projectFunding(item)} />
             {item.status === 'DRAFT' || item.status === 'REJECTED' ? (
               <Button size="sm" onClick={async () => { try { await ngoProjectService.submit(String(item.id)); toast.success('Submitted for admin review'); await load(); } catch (err) { toast.error(getErrorMessage(err)); } }}>Submit for approval</Button>
             ) : null}

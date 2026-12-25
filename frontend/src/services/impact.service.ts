@@ -16,6 +16,8 @@ export const impactService = {
   planRoute(payload: { latitude: number; longitude: number; destLatitude: number; destLongitude: number }) {
     return unwrap<{
       disclaimer: string;
+      start: { latitude: number; longitude: number };
+      end: { latitude: number; longitude: number };
       routes: Array<{
         id: string;
         label: string;
@@ -36,6 +38,9 @@ export const businessService = {
   },
   projects(params?: Record<string, string | number | undefined>) {
     return unwrapWithMeta<Array<Record<string, unknown>>>(api.get('/business/projects', { params }));
+  },
+  project(id: string) {
+    return unwrap<Record<string, unknown>>(api.get(`/business/projects/${id}`));
   },
   sponsorships() {
     return unwrap<Array<Record<string, unknown>>>(api.get('/business/sponsorships'));

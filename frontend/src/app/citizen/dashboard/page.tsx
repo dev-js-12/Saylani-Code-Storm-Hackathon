@@ -78,6 +78,7 @@ export default function CitizenDashboardPage() {
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline"><Link href="/citizen/settings">Rain alert settings</Link></Button>
         <Button asChild variant="outline"><Link href="/nearby-essentials">Nearby rain essentials</Link></Button>
+        <Button asChild variant="outline"><Link href="/citizen/routes">Route guidance</Link></Button>
         <Button asChild variant="outline"><Link href="/map">Public map</Link></Button>
       </div>
       <Card>

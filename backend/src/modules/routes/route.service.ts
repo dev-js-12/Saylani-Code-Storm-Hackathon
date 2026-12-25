@@ -68,6 +68,8 @@ export async function analyzeRoute(input: LatLng & { destLatitude: number; destL
           title: report.title || report.landmark || report.category,
           category: report.category,
           status: report.status,
+          latitude: report.latitude,
+          longitude: report.longitude,
           verified: report.status === ReportStatus.RESOLVED || report.status === ReportStatus.IN_PROGRESS || report.status === ReportStatus.ASSIGNED,
           createdAt: report.createdAt,
           isDemo: report.isDemo,

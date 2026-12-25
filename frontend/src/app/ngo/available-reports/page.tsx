@@ -32,15 +32,15 @@ export default function AvailableReportsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Available reports" description="These reports were shared by an administrator. Accepting a report does not mark the complaint resolved." />
-      {!items.length ? <EmptyState title="No available reports" description="Administrators share eligible reports with verified organizations." /> : null}
+      <PageHeader title="Available reports" description="High priority issues appear here automatically. Review a report and choose whether your organization will take it up." />
+      {!items.length ? <EmptyState title="No available reports" description="New high priority issues will appear here for your organization to review." /> : null}
       {items.map((item) => {
         const report = (item.report || {}) as Record<string, unknown>;
         const participation = (item.participation || {}) as Record<string, unknown>;
         return (
           <Link key={String(report.id || participation._id)} href={`/ngo/assigned-reports/${String(report.id)}`} className="block rounded-2xl border border-border bg-white p-4">
-            <p className="font-semibold text-navy">{String(report.referenceCode || 'Shared report')}</p>
-            <p className="text-sm text-muted">{String(report.category || '')} · {String(participation.status || '')}</p>
+            <p className="font-semibold text-navy">{String(report.referenceCode || 'Priority report')}</p>
+            <p className="text-sm text-muted">{String(report.title || report.landmark || report.category || '')} · {String(report.priority || 'HIGH')} · {String(participation.status || 'AVAILABLE')}</p>
           </Link>
         );
       })}

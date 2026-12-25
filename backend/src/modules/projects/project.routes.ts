@@ -102,11 +102,19 @@ businessRouter.get(
     return sendSuccess(res, 200, 'Projects retrieved', result.items, result.meta);
   })
 );
+businessRouter.get(
+  '/projects/:id',
+  validate({ params: idParamSchema }),
+  asyncHandler(async (req, res) => {
+    await listExploreProjects(req.user!.id, { page: 1, limit: 1 });
+    return sendSuccess(res, 200, 'Project retrieved', await getPublicProject(req.params.id));
+  })
+);
 businessRouter.get('/sponsorships', asyncHandler(async (req, res) => sendSuccess(res, 200, 'Sponsorships', await listBusinessSponsorships(req.user!.id))));
 businessRouter.post(
   '/sponsorships',
   validate({ body: sponsorshipCreateSchema }),
-  asyncHandler(async (req, res) => sendSuccess(res, 201, 'Sponsorship offer submitted', await createSponsorship(req.user!.id, req.body)))
+  asyncHandler(async (req, res) => sendSuccess(res, 201, 'Sponsorship recorded', await createSponsorship(req.user!.id, req.body)))
 );
 businessRouter.patch(
   '/profile',

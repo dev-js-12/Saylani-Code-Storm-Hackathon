@@ -27,6 +27,7 @@ export function serializeNgoReport(report: IReport) {
   return {
     id: report.id,
     referenceCode: report.referenceCode,
+    title: report.title ?? null,
     category: report.category,
     description: report.description,
     imageUrl: report.imageUrl ?? null,

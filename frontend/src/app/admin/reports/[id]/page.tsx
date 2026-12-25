@@ -18,7 +18,6 @@ import { WeatherCard } from '@/components/weather/weather-card';
 import { CATEGORIES, CATEGORY_LABELS, PRIORITIES, STATUS_TRANSITIONS } from '@/lib/constants';
 import { reportTitle } from '@/lib/utils';
 import { adminService, usersService } from '@/services/admin.service';
-import { ngoService } from '@/services/ngo.service';
 import { getErrorMessage } from '@/services/api';
 import type { Assignment, ReportCategory, ReportDetail, ReportPriority, ReportStatus, User } from '@/types/api';
 
@@ -35,21 +34,17 @@ export default function AdminReportDetailPage() {
   const [workerId, setWorkerId] = useState('');
   const [status, setStatus] = useState<ReportStatus | ''>('');
   const [duplicateOf, setDuplicateOf] = useState('');
-  const [ngos, setNgos] = useState<Array<Record<string, unknown>>>([]);
-  const [ngoId, setNgoId] = useState('');
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [reportDetail, fieldWorkers, ngoList] = await Promise.all([
+      const [reportDetail, fieldWorkers] = await Promise.all([
         adminService.report(params.id),
         usersService.fieldWorkers(),
-        ngoService.adminList({ status: 'VERIFIED' }),
       ]);
       setDetail(reportDetail);
       setWorkers(fieldWorkers);
-      setNgos(ngoList.data);
       setCategory(reportDetail.report.category);
       setPriority(reportDetail.report.priority);
       setNotes(reportDetail.report.adminNotes || '');
@@ -249,27 +244,9 @@ export default function AdminReportDetailPage() {
         </Card>
       ) : null}
       <Card>
-        <CardHeader><CardTitle>Share with NGO</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <Select value={ngoId} onChange={(event) => setNgoId(event.target.value)}>
-            <option value="">Select verified NGO</option>
-            {ngos.map((ngo) => (
-              <option key={String(ngo._id || ngo.id)} value={String(ngo._id || ngo.id)}>{String(ngo.name)}</option>
-            ))}
-          </Select>
-          <Button
-            disabled={!ngoId}
-            onClick={async () => {
-              try {
-                await ngoService.shareReport(params.id, { ngoIds: [ngoId], instructions: notes || undefined });
-                toast.success('Report shared with NGO');
-              } catch (err) {
-                toast.error(getErrorMessage(err));
-              }
-            }}
-          >
-            Share report
-          </Button>
+        <CardHeader><CardTitle>Organization visibility</CardTitle></CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted">High priority open issues appear automatically on verified NGO dashboards. Organizations can review the report and choose whether to take it up.</p>
         </CardContent>
       </Card>
       <Card>

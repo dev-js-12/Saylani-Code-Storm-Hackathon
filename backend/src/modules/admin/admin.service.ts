@@ -6,6 +6,7 @@ import { AIAnalysis } from '../../models/AIAnalysis';
 import { recordStatusChange } from '../../services/statusHistory.service';
 import { markAnalysisReviewed } from '../ai/ai.service';
 import { getReportDetail } from '../reports/report.service';
+import { notifyVerifiedNgosOfPriorityReport } from '../ngos/ngo.service';
 import {
   AssignmentStatus,
   ReportPriority,
@@ -119,6 +120,7 @@ export async function reviewReport(
   }
 
   await report.save();
+  await notifyVerifiedNgosOfPriorityReport(report);
   return getReportDetail(report.id, { id: adminId, role: UserRole.ADMIN });
 }
 
